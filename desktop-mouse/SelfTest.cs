@@ -4,7 +4,29 @@ static class SelfTest{
  static void Set(object o,string t,string f,object v){Core.F(t,f).SetValue(o,v);}
  static object L(double x0,double x1,double y,long owner,int kind){var l=New("Ledge");Set(l,"Ledge","X0",x0);Set(l,"Ledge","X1",x1);Set(l,"Ledge","Y",y);Set(l,"Ledge","Owner",owner);Set(l,"Ledge","Kind",Enum.ToObject(Core.T("Kind"),kind));Set(l,"Ledge","App","");return l;}
  static int bad=0;static void Ok(bool ok,string what){Console.WriteLine((ok?"PASS ":"FAIL ")+what);if(!ok)bad++;}
- static int Main(){
+ // Does real tasks with Claude Code: selftest.exe live <folder for pictures> <seconds before Stop, 0 for never> <task> [<reply>...]
+ static int Live(string[] a){
+  System.Windows.Forms.Application.EnableVisualStyles();
+  var w=new TaskWindow(line=>Console.WriteLine("BUBBLE "+line)){TopMost=true};w.Show();int at=3,shot=0;var sw=System.Diagnostics.Stopwatch.StartNew();double stop=double.Parse(a[2]);
+  Action snap=()=>{using(var b=new System.Drawing.Bitmap(w.Width,w.Height)){using(var g=System.Drawing.Graphics.FromImage(b))g.CopyFromScreen(w.Location,System.Drawing.Point.Empty,w.Size);b.Save(System.IO.Path.Combine(a[1],"task"+(shot++)+".png"));}};
+  w.Begin(a[at++]);var t=new System.Windows.Forms.Timer{Interval=200};bool isShot=false;
+  t.Tick+=delegate{if(stop>0&&sw.Elapsed.TotalSeconds>stop){w.Quit();stop=0;}
+   if(w.IsBusy){if(!isShot&&sw.Elapsed.TotalSeconds>4){snap();isShot=true;}return;}
+   snap();if(at<a.Length)w.Begin(a[at++]);else{t.Stop();Console.WriteLine(w.Talk);System.Windows.Forms.Application.ExitThread();}};
+  t.Start();System.Windows.Forms.Application.Run();Console.WriteLine("("+sw.Elapsed.TotalSeconds.ToString("F0")+" s)");return 0;}
+ // Clicks "Give me a task..." in a whole second pet: selftest.exe menu <folder for the picture>
+ static int Menu(string dir){
+  System.Windows.Forms.Application.EnableVisualStyles();
+  var app=(System.Windows.Forms.ApplicationContext)Activator.CreateInstance(Core.T("App"),true);new Runner(app);var w=Tasks.Add(app);int at=0;
+  var items=((System.Windows.Forms.ContextMenuStrip)Core.F("App","menu").GetValue(app)).Items;
+  var t=new System.Windows.Forms.Timer{Interval=1500};
+  t.Tick+=delegate{if(at++==0){foreach(System.Windows.Forms.ToolStripItem i in items)Console.WriteLine("  "+(i.Text==""?"---":i.Text));w.TopMost=true;items[0].PerformClick();return;}
+   Ok(w.Visible,"the menu item opens the task window");
+   using(var b=new System.Drawing.Bitmap(w.Width,w.Height)){using(var g=System.Drawing.Graphics.FromImage(b))g.CopyFromScreen(w.Location,System.Drawing.Point.Empty,w.Size);b.Save(System.IO.Path.Combine(dir,"menu.png"));}
+   w.Close();Ok(!w.Visible&&!w.IsDisposed,"closing only hides it");
+   t.Stop();items[items.Count-1].PerformClick();};
+  t.Start();System.Windows.Forms.Application.Run(app);Ok(true,"Quit still quits");return bad;}
+ [STAThread] static int Main(string[] args){if(args.Length==2&&args[0]=="menu")return Menu(args[1]);if(args.Length>3&&args[0]=="live")return Live(args);
   var world=New("World");var ls=(IList)Core.F("World","Ledges").GetValue(world);
   ls.Add(L(0,1920,1040,1,0));ls.Add(L(200,900,600,2,1));ls.Add(L(1000,1700,350,3,1));
   object a=Activator.CreateInstance(Core.T("Area"));Core.F("Area","L").SetValue(a,0.0);Core.F("Area","T").SetValue(a,0.0);Core.F("Area","R").SetValue(a,1920.0);Core.F("Area","B").SetValue(a,1080.0);
@@ -40,5 +62,12 @@ static class SelfTest{
   Console.WriteLine(up);
   var tm=typeof(System.Windows.Forms.Timer).GetField("onTimer",BindingFlags.NonPublic|BindingFlags.Instance);Ok(tm!=null,"timer hook is there");
   System.Runtime.CompilerServices.RuntimeHelpers.RunClassConstructor(typeof(Runner).TypeHandle);Ok(true,"every part of the original it needs was found");
+  var rep=new Report();
+  Ok(rep.Read("{\"type\":\"assistant\",\"session_id\":\"1f0326ae-54bf-480a-85f2-4b02e2230966\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"name\":\"Bash\",\"input\":{\"description\":\"Make it\"}}]}}")=="Make it","a task's step is read");
+  Ok(rep.Read("not json")==null&&rep.Read("[1]")==null&&rep.Read("{\"type\":\"assistant\",\"message\":null}")==null,"odd lines are skipped");
+  rep.Read("{\"type\":\"result\",\"is_error\":false,\"result\":\"hi\",\"permission_denials\":[{}],\"session_id\":\"x & calc\"}");
+  Ok(rep.Answer=="hi"&&!rep.IsError&&rep.Blocked==1&&rep.Session=="1f0326ae-54bf-480a-85f2-4b02e2230966","a task's answer is read, and a wrong session id is not");
+  var talker=Activator.CreateInstance(Core.T("Brain"),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,new object[]{new Random(1)},null);
+  Tasks.Say(talker,"Finished!");Ok(((string)Core.F("Brain","Line").GetValue(talker)??"").Contains("Finished!"),"he says it in his bubble");
   return bad;}
 }

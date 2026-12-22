@@ -1,5 +1,6 @@
 // Runs the original PixelPet.exe (kept inside this one, unchanged) and adds two
 // things: his eyes stay on the mouse, and now and then he chases it for 15 s.
+// Tasks.cs adds the tasks in his right-click menu.
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -10,7 +11,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("PixelPet")]
-[assembly: AssemblyVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
 
 // The few private parts of the original this needs. A missing one stops the
 // start with a clear message, never half way through.
@@ -245,7 +246,9 @@ static class Program {
       Application.EnableVisualStyles();
       var app = (ApplicationContext)Activator.CreateInstance(Core.T("App"), true);
       new Runner(app);
+      var tasks = Tasks.Add(app);
       Application.Run(app);
+      tasks.Quit();
     }
   }
 }

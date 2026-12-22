@@ -8,7 +8,9 @@ Fan art for personal use. Not made or endorsed by Anthropic.
 
 He walks on your windows, icons and taskbar. His eyes stay on the mouse, and now and then he chases it for 15 seconds.
 
-`PixelPet.original.exe` is the original pet, whose source is not here. `MousePet.cs` runs it unchanged and adds the mouse behaviour.
+Right-click him and choose **Give me a task...** to have him do something on the PC. He hands it to Claude Code (`claude.exe`, signed in), so tasks count towards your Claude usage. It runs in auto mode: Claude's safety check decides on each step instead of asking you, and he is told to ask first before deleting, sending, buying or installing. New files go in `Documents\Clawd`.
+
+`PixelPet.original.exe` is the original pet, whose source is not here. `MousePet.cs` runs it unchanged and adds the mouse behaviour; `Tasks.cs` adds the tasks.
 
 Build it on Windows, with nothing to install:
 
