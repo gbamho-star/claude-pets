@@ -44,9 +44,9 @@ jobs:
           "$use" move 1000 80; sleep 1; shot 02-mouse-top-right
           "$use" pickup; sleep 1; shot 03-picked-up
           "$use" drop; sleep 2
-          "$use" menu; sleep 1; shot 04-menu
+          "$use" menu; sleep 3; shot 04-menu
           "$use" pick Spawn; sleep 2; shot 05-friend
-          "$use" menu; sleep 1; shot 06-menu-with-friend
+          "$use" carry 500 50; sleep 1; "$use" menu; sleep 2; shot 06-menu-at-the-top
           "$use" pick 1v1; sleep 6; shot 07-fight-from-menu
           "$use" menu; sleep 1; "$use" pick Give; sleep 2
           "$use" type "make a shopping list"; sleep 2; shot 08-task

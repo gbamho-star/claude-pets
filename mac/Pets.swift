@@ -5,6 +5,12 @@ func hex(_ v: Int) -> NSColor {
   return NSColor(srgbRed: CGFloat((v >> 16) & 255) / 255, green: CGFloat((v >> 8) & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
 }
 
+// Where the top of a menu goes: below the mouse if it fits there, else above it,
+// and never past the top of the screen.
+func menuTop(_ mouse: Double, _ height: Double, _ low: Double, _ high: Double) -> Double {
+  return min(mouse - height >= low ? mouse : max(mouse + height, low + height), high)
+}
+
 struct Friend {
   static let names = ["Bob", "Pip", "Mochi", "Turbo", "Bean", "Waffle", "Gizmo", "Noodle", "Kevin", "Pickle"]
   static let colors = [("Blue", 0x5b8def), ("Green", 0x57b36a), ("Purple", 0x9b6fe0), ("Pink", 0xec7fb0), ("Yellow", 0xe8b53a), ("Teal", 0x3db5b0), ("Grey", 0x8d939c), ("Orange", 0xd97757)]
@@ -40,7 +46,7 @@ struct Friend {
   override func mouseUp(with event: NSEvent) { pal?.up() }
   override func rightMouseDown(with event: NSEvent) {
     guard let p = pal else { return }
-    p.app?.showMenu(for: p, event, self)
+    p.app?.showMenu(for: p)
   }
 
   override func draw(_ dirtyRect: NSRect) {
@@ -385,9 +391,15 @@ struct Friend {
   func menuNeedsUpdate(_ menu: NSMenu) {
     if menu === barMenu, let first = pals.first { fill(menu, for: first) }
   }
-  func showMenu(for pal: Pal, _ event: NSEvent, _ from: NSView) {
+  func showMenu(for pal: Pal) {
     fill(petMenu, for: pal)
-    NSMenu.popUpContextMenu(petMenu, with: event, for: from)
+    // Placed by hand: left to macOS, it opened off the top of the screen.
+    let p = NSEvent.mouseLocation
+    let screen = (NSScreen.screens.first { $0.frame.contains(p) } ?? NSScreen.main)?.visibleFrame ?? .zero
+    let size = petMenu.size
+    let x = max(Double(screen.minX), min(Double(p.x), Double(screen.maxX - size.width)))
+    let top = menuTop(Double(p.y), Double(size.height), Double(screen.minY), Double(screen.maxY))
+    petMenu.popUp(positioning: nil, at: NSPoint(x: x, y: top), in: nil)
   }
   @discardableResult private func item(_ menu: NSMenu, _ title: String, _ action: Selector?, _ about: Any? = nil, isOn: Bool = false) -> NSMenuItem {
     let i = NSMenuItem(title: title, action: action, keyEquivalent: "")

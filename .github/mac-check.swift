@@ -46,8 +46,15 @@ case "type":
 case "pickup":
   guard let p = pet() else { exit(1) }
   post(.mouseMoved, p); post(.leftMouseDown, p)
-  for i in 1...10 { post(.leftMouseDragged, CGPoint(x: p.x + Double(i) * 15, y: p.y - Double(i) * 25)) }
+  for i in 1...10 { post(.leftMouseDragged, CGPoint(x: p.x + Double(i) * 15, y: max(60, p.y - Double(i) * 25))) }
   // Held here until "drop".
+case "carry":
+  // Picks him up and lets go of him at a place.
+  guard let p = pet() else { exit(1) }
+  let to = CGPoint(x: Double(a[2])!, y: Double(a[3])!)
+  post(.mouseMoved, p); post(.leftMouseDown, p)
+  for i in 1...10 { post(.leftMouseDragged, CGPoint(x: p.x + (to.x - p.x) * Double(i) / 10, y: p.y + (to.y - p.y) * Double(i) / 10)) }
+  usleep(300_000); post(.leftMouseUp, to)
 case "drop":
   post(.leftMouseUp, CGEvent(source: nil)?.location ?? .zero)
 default: exit(2)

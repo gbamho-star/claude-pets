@@ -821,6 +821,11 @@ let clay = NSColor(srgbRed: 217 / 255, green: 119 / 255, blue: 87 / 255, alpha: 
 
 extension SelfTest {
   static func fights(_ ledges: [Ledge]) {
+    ok(
+      [80.0, 100, 300, 500, 900, 990].allSatisfy { m in
+        let top = menuTop(m, 330, 80, 1000)
+        return top <= 1000 && top - 330 >= 80
+      }, "his menu always fits on the screen")
     var wins = [0, 0]
     var longest = 0.0
     var bad = 0
