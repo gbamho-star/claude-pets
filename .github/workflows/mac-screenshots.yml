@@ -1,0 +1,59 @@
+# Installs the newest Mac download on one of GitHub's Macs, uses it, and puts
+# pictures of it on the mac-screenshots branch.
+name: Take Mac screenshots
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mac-screenshots.yml', '.github/mac-check.swift']
+permissions:
+  contents: write
+concurrency: mac-screenshots
+jobs:
+  look:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Clawd from the download page
+        run: |
+          swiftc -O -o "$RUNNER_TEMP/use" .github/mac-check.swift
+          gh release download --pattern Clawd-Mac.dmg --dir "$RUNNER_TEMP"
+          hdiutil attach "$RUNNER_TEMP/Clawd-Mac.dmg" -mountpoint "$RUNNER_TEMP/disk"
+          ls -la "$RUNNER_TEMP/disk"
+          cp -R "$RUNNER_TEMP/disk/Clawd.app" /Applications/
+          codesign --verify --verbose /Applications/Clawd.app
+      - name: Use him
+        run: |
+          mkdir shots
+          use="$RUNNER_TEMP/use"
+          shot() { screencapture -x "shots/$1.png"; echo "$1: $("$use" where)"; }
+          exec > >(tee shots/log.txt) 2>&1
+          sw_vers
+          echo "Hello from the Mac check" > "$RUNNER_TEMP/note.txt"
+          open -e "$RUNNER_TEMP/note.txt"
+          sleep 5
+          "$use" move 60 60
+          open /Applications/Clawd.app
+          sleep 4;  shot 1-started
+          "$use" move 1000 80; sleep 1; shot 2-mouse-top-right
+          "$use" move 20 700;  sleep 1; shot 3-mouse-bottom-left
+          for i in 1 2 3 4; do sleep 4; shot "4-wandering-$i"; done
+          "$use" pickup; sleep 1; shot 5-picked-up
+          "$use" drop; sleep 0.3; shot 6-dropped; sleep 2
+          "$use" menu; sleep 1; shot 7-menu
+          "$use" first; sleep 2; shot 8-task-window
+          "$use" type "make a shopping list"; sleep 2; shot 9-task-sent
+          ps -Ao pid,%cpu,rss,comm | grep '[C]lawd.app' || echo "Clawd is NOT running any more"
+          ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i clawd || echo "no crash reports"
+        shell: bash --noprofile --norc {0}
+      - name: Save the pictures
+        if: always()
+        run: |
+          cd shots
+          git init -q -b mac-screenshots
+          git add -A
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Mac screenshots"
+          git push -qf "https://x-access-token:$GH_TOKEN@github.com/$GITHUB_REPOSITORY.git" mac-screenshots
