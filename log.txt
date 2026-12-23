@@ -1,0 +1,27 @@
+build-6-1 on macOS 15.8.3
+01-started: a pet is at 824, 979 
+02-mouse-top-right: a pet is at 824, 159 
+03-picked-up: a pet is at 974, -40 
+04-menu: a pet is at 750, 979 
+05-friend: a pet is at 796, 979 
+06-menu-at-the-top: a pet is at 647, 159 
+07-fight-from-menu: a pet is at 715, 979 
+08-task: a pet is at 658, 979 
+101-fight: a pet is at 778, 979 
+102-fight: a pet is at 778, 979 
+103-fight: a pet is at 778, 979 
+104-fight: a pet is at 778, 957 
+105-fight: a pet is at 851, 979 
+106-fight: a pet is at 851, 979 
+107-fight: a pet is at 851, 979 
+108-fight: a pet is at 851, 972 
+109-fight: a pet is at 851, 976 
+110-fight: a pet is at 851, 973 
+111-fight: a pet is at 851, 979 
+112-fight: a pet is at 833, 169 
+113-fight: a pet is at 724, 979 
+114-fight: a pet is at 724, 979 
+115-fight: a pet is at 820, 979 
+116-fight: a pet is at 820, 955 
+ 2244  12.4  36440 /Applications/Clawd.app/Contents/MacOS/Clawd
+no crash reports
