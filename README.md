@@ -4,6 +4,15 @@ Clawd as a tiny pixel-art pet: one lives on the desktop (Windows or Mac), one in
 
 Fan art for personal use. Not made or endorsed by Anthropic.
 
+## Download
+
+On the Releases page: `Clawd-Mac.dmg` for a Mac and `Clawd-Windows.exe` for Windows. GitHub builds both again whenever the files here change.
+
+- **Mac:** open the .dmg and drag Clawd into Applications. The app is not signed with an Apple developer account, so macOS blocks it the first time. If you trust it, open System Settings, Privacy & Security, and choose **Open Anyway**.
+- **Windows:** open the .exe; there is nothing to install. It is not signed either, so Windows may show a warning.
+
+Giving him tasks also needs Claude Code, installed and signed in.
+
 ## Desktop pet (`desktop-mouse`)
 
 He walks on your windows, icons and taskbar. His eyes stay on the mouse, and now and then he chases it for 15 seconds.
@@ -24,13 +33,13 @@ Then open `desktop-mouse\out\PixelPet.exe`. Only one pet app runs at a time: rig
 
 A separate, smaller version written for the Mac. He walks on your windows and above the Dock, keeps his eyes on the mouse, chases it for 15 seconds now and then, can be picked up and thrown, and has **Give me a task...** in his right-click menu. The 1v1s, friends, building and grappling are only in the Windows pet.
 
-It has not been run on a Mac yet. In Terminal, on macOS 11 or later:
+To build it yourself, in Terminal on macOS 11 or later:
 
 ```bash
 bash "<path to this folder>/mac/build.sh"
 ```
 
-It builds him, tests him, and puts `Clawd.app` in the Applications folder inside your home folder. It needs Apple's free command line tools and tells you if they are missing. Tasks also need Claude Code installed and signed in, and new files go in the `Clawd` folder in your home folder. To check the build on one of GitHub's Macs, open the Actions tab, choose **Check the Mac pet** and press **Run workflow**.
+It builds him, tests him, and puts `Clawd.app` in the Applications folder inside your home folder. It needs Apple's free command line tools and tells you if they are missing. Tasks also need Claude Code installed and signed in, and new files go in the `Clawd` folder in your home folder.
 
 ## Claude Code plugin (`pixel-pet`)
 

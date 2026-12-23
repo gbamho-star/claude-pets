@@ -1,0 +1,46 @@
+# Builds and tests the pets on GitHub's own computers, then puts them on the Releases page.
+name: Build the downloads
+on:
+  push:
+    branches: [main]
+    paths: ['mac/**', 'desktop-mouse/**', '.github/workflows/downloads.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: downloads
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash mac/build.sh --dmg "$PWD/Clawd-Mac.dmg"
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: Clawd-Mac.dmg, if-no-files-found: error }
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - shell: powershell
+        run: |
+          .\desktop-mouse\build.ps1 -Test
+          Copy-Item desktop-mouse\out\PixelPet.exe Clawd-Windows.exe
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: Clawd-Windows.exe, if-no-files-found: error }
+  release:
+    needs: [mac, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { merge-multiple: true }
+      - run: >
+          gh release create "build-${{ github.run_number }}-${{ github.run_attempt }}" Clawd-Mac.dmg Clawd-Windows.exe
+          --target "${{ github.sha }}" --title "Clawd ${{ github.run_number }}"
+          --notes "Mac: open the .dmg and drag Clawd into Applications. Windows: open the .exe. Neither is signed, so your computer may warn you the first time; see the README."

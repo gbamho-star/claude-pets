@@ -1,6 +1,6 @@
 #!/bin/bash
 # Builds Clawd on your Mac, tests him, puts him in ~/Applications and starts him.
-# Add --build-only to build and test without installing.
+# Add --dmg <file> to make a .dmg to share instead of installing.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -18,8 +18,11 @@ trap 'rm -rf "$out"' EXIT
 app="$out/Clawd.app"
 mkdir -p "$app/Contents/MacOS"
 echo "Building..."
-xcrun swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos11.0" \
-  -o "$app/Contents/MacOS/Clawd" Clawd.swift
+# One app for both Apple and Intel Macs.
+for chip in arm64 x86_64; do
+  xcrun swiftc -O -swift-version 5 -parse-as-library -target "$chip-apple-macos11.0" -o "$out/$chip" Clawd.swift
+done
+xcrun lipo -create "$out/arm64" "$out/x86_64" -output "$app/Contents/MacOS/Clawd"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -38,7 +41,13 @@ PLIST
 codesign --force --sign - "$app"
 echo "Testing..."
 "$app/Contents/MacOS/Clawd" --self-test
-if [ "${1:-}" = "--build-only" ]; then echo "Built and tested."; exit 0; fi
+if [ "${1:-}" = "--dmg" ]; then
+  mkdir "$out/disk"
+  mv "$app" "$out/disk/"
+  ln -s /Applications "$out/disk/Applications"
+  hdiutil create -volname Clawd -srcfolder "$out/disk" -format UDZO -ov "${2:?Say where to put the .dmg}"
+  exit 0
+fi
 
 home="$HOME/Applications/Clawd.app"
 if pgrep -xU "$(id -u)" Clawd >/dev/null; then
