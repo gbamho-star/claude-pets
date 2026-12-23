@@ -23,6 +23,9 @@ static class SelfTest{
   t.Tick+=delegate{if(at++==0){foreach(System.Windows.Forms.ToolStripItem i in items)Console.WriteLine("  "+(i.Text==""?"---":i.Text));w.TopMost=true;items[0].PerformClick();return;}
    Ok(w.Visible,"the menu item opens the task window");
    using(var b=new System.Drawing.Bitmap(w.Width,w.Height)){using(var g=System.Drawing.Graphics.FromImage(b))g.CopyFromScreen(w.Location,System.Drawing.Point.Empty,w.Size);b.Save(System.IO.Path.Combine(dir,"menu.png"));}
+   var f=(System.Windows.Forms.ToolStripMenuItem)items[1];bool was=Steer.Follows;Func<bool> kept=()=>!"0".Equals(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\PixelPet","FollowsMouse","1"));
+   f.PerformClick();bool turned=Steer.Follows!=was&&f.Checked==Steer.Follows&&kept()==Steer.Follows;f.PerformClick();
+   Ok(f.Text=="Follow my mouse"&&turned&&Steer.Follows==was&&kept()==was,"the follow switch turns, and is remembered");
    w.Close();Ok(!w.Visible&&!w.IsDisposed,"closing only hides it");
    t.Stop();items[items.Count-1].PerformClick();};
   t.Start();System.Windows.Forms.Application.Run(app);Ok(true,"Quit still quits");return bad;}
@@ -54,6 +57,17 @@ static class SelfTest{
   Console.WriteLine("chases in 40 min: "+chases+"; average distance to mouse "+(began/starts).ToString("F0")+" px -> "+(ended/starts).ToString("F0")+" px after 5 s; "+(time/144000).ToString("F3")+" ms a frame; did: "+string.Join(",",kinds));
   Ok(looks>100000&&wrong==0,"eyes always toward the mouse ("+looks+" frames, "+wrong+" wrong)");
   Ok(chases>=12&&chases<=40,"chases now and then");Ok(timed,"each lasts 15 s");Ok(ended<began*0.6,"he gets closer");
+  {var r=new Random(9);var brain=Activator.CreateInstance(Core.T("Brain"),BindingFlags.Instance|BindingFlags.Public|BindingFlags.NonPublic,null,new object[]{r},null);
+   bs.SetValue(brain,3.0);bx.SetValue(brain,960.0);by.SetValue(brain,500.0);Core.F("Brain","Mates").SetValue(brain,Activator.CreateInstance(typeof(List<>).MakeGenericType(Core.T("Brain"))));Core.M("Brain","Drop").Invoke(brain,null);
+   var st=new Steer(brain,r);var m=new Mouse();int off=0,wrongEyes=0;bool stopped=false,wasChasing=false;double back=-1;
+   for(int i=0;i<60*420;i++){double now=i/60.0;m.At(60+(i/300*577)%1800+(i/10)%2,60+(i/300*331)%960,now);
+    if(!wasChasing&&st.IsChasing&&now<100){wasChasing=true;Steer.Follows=false;st.Step(world,m,now,false);stopped=!st.IsChasing;}
+    if(i==60*400)Steer.Follows=true;
+    st.Step(world,m,now,false);step.Invoke(brain,new object[]{world,1/60.0});
+    if(!Steer.Follows){if(st.IsChasing)off++;var g=st.Look(m);if(g.Look*(m.X-(double)bx.GetValue(brain))<0)wrongEyes++;}
+    if(now>=400&&back<0&&st.IsChasing)back=now-400;}
+   Steer.Follows=true;
+   Ok(wasChasing&&stopped&&off==0&&wrongEyes==0,"switched off, he stops at once and only watches");Ok(back>=0&&back<20,"switched on, he comes again");}
   var build=Core.M("Sprite","Build",Core.T("Pose"));object p=Activator.CreateInstance(Core.T("Pose"));
   Func<string> art=()=>{var o="";foreach(char[] c in (IEnumerable)build.Invoke(null,new[]{p}))o+=new string(c)+"\n";return o;};
   string plain=art();Face.Put(new Gaze{Eyes=0});string mid=art();Face.Put(new Gaze{Eyes=0,Look=1,Tilt=-1});string up=art();Face.Restore();

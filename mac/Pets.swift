@@ -319,6 +319,7 @@ struct Friend {
   private var duel: Duel?
   private var isHidden = false
   private var isTalking = true
+  private var isFollowing = true
   private var fightsAtRandom = false
   // For the screenshot check: a friend who is not saved, and fights in a row.
   private let isDemo = CommandLine.arguments.contains("--demo")
@@ -334,6 +335,7 @@ struct Friend {
     stage.ignoresMouseEvents = true
     let saved = UserDefaults.standard
     isTalking = saved.object(forKey: "talks") as? Bool ?? true
+    isFollowing = saved.object(forKey: "follows") as? Bool ?? true
     fightsAtRandom = saved.bool(forKey: "fights")
     tasks = TaskWindow(say: { [weak self] line in self?.pals.first?.brain.say(line) })
     add(Friend(name: "Clawd", color: Friend.clawd))
@@ -362,6 +364,7 @@ struct Friend {
     let x = min(max(near + (pals.isEmpty ? 0 : Double.random(in: -160...160)), Double(screen.minX) + 40), Double(screen.maxX) - 40)
     let pal = Pal(friend, x: x, y: Double(screen.midY), app: self)
     pal.brain.talks = isTalking
+    pal.brain.follows = isFollowing
     pals.append(pal)
     spread()
     pal.show(mouse)
@@ -440,6 +443,7 @@ struct Friend {
     }
     menu.addItem(.separator())
     item(menu, "1v1 each other at random", #selector(toggleFights), isOn: fightsAtRandom)
+    item(menu, "Follow my mouse", #selector(toggleFollow), isOn: isFollowing)
     item(menu, "Talk", #selector(toggleTalk), isOn: isTalking)
     item(menu, "Hide", #selector(toggleHide), isOn: isHidden)
     menu.addItem(.separator())
@@ -496,6 +500,11 @@ struct Friend {
     pals.removeAll { p in gone.contains { $0 === p } }
     spread()
     save()
+  }
+  @objc private func toggleFollow() {
+    isFollowing.toggle()
+    for p in pals { p.brain.follows = isFollowing }
+    UserDefaults.standard.set(isFollowing, forKey: "follows")
   }
   @objc private func toggleTalk() {
     isTalking.toggle()

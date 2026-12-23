@@ -11,7 +11,7 @@ using System.Threading;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("PixelPet")]
-[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.3.0.0")]
 
 // The few private parts of the original this needs. A missing one stops the
 // start with a clear message, never half way through.
@@ -99,6 +99,8 @@ sealed class Steer {
   double next = -1, ends = -1, nextLeap;
   public Steer(object brain, Random random) { this.brain = brain; this.random = random; }
   public bool IsChasing { get; private set; }
+  // "Follow my mouse" in the menu. His eyes stay on it either way.
+  public static bool Follows = true;
 
   static double D(FieldInfo f, object o) { return (double)f.GetValue(o); }
 
@@ -122,6 +124,12 @@ sealed class Steer {
     if (now - mouse.MovedAt < 1) Ignored.SetValue(brain, 0.0);
     // Busy: held, opening something, building, climbing or in a fight.
     bool canMove = !isHidden && (bool)isFree.Invoke(brain, null);
+    if (!Follows) {
+      if (IsChasing && canMove) rest.Invoke(brain, new object[] { 0.8, 3.5 });
+      IsChasing = false;
+      next = now; // Turned on again, he comes at once.
+      return;
+    }
     if (!IsChasing) {
       if (!canMove || now < next || now - mouse.MovedAt > 5) return;
       IsChasing = true; ends = now + ChaseFor; nextLeap = 0;

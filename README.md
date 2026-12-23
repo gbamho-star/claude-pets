@@ -15,7 +15,7 @@ Giving him tasks also needs Claude Code, installed and signed in.
 
 ## Desktop pet (`desktop-mouse`)
 
-He walks on your windows, icons and taskbar. His eyes stay on the mouse, and now and then he chases it for 15 seconds.
+He walks on your windows, icons and taskbar. His eyes stay on the mouse, and now and then he chases it for 15 seconds. Switch the chasing off or on with **Follow my mouse** in his right-click menu, on Windows and Mac.
 
 Right-click him and choose **Give me a task...** to have him do something on the PC. He hands it to Claude Code (`claude.exe`, signed in), so tasks count towards your Claude usage. It runs in auto mode: Claude's safety check decides on each step instead of asking you, and he is told to ask first before deleting, sending, buying or installing. New files go in `Documents\Clawd`.
 

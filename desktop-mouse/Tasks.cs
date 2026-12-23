@@ -1,5 +1,6 @@
 // "Give me a task..." in his right-click menu: a small window that hands what
 // you type to Claude Code on this PC and shows what it did.
+using Microsoft.Win32;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -244,6 +245,8 @@ sealed class TaskWindow : Form {
 }
 
 static class Tasks {
+  // Where the original keeps his settings.
+  const string Key = @"HKEY_CURRENT_USER\Software\PixelPet";
   static readonly FieldInfo menu = Core.F("App", "menu"), pals = Core.F("App", "pals"), brain = Core.F("Pal", "Brain");
   static readonly MethodInfo quote = Core.M("Brain", "Quote", typeof(string));
   public static TaskWindow Add(object app) {
@@ -253,7 +256,14 @@ static class Tasks {
     });
     var items = ((ContextMenuStrip)menu.GetValue(app)).Items;
     items.Insert(0, new ToolStripMenuItem("Give me a task...", null, delegate { window.Open(); }));
-    items.Insert(1, new ToolStripSeparator());
+    Steer.Follows = !"0".Equals(Registry.GetValue(Key, "FollowsMouse", "1"));
+    var follow = new ToolStripMenuItem("Follow my mouse") { CheckOnClick = true, Checked = Steer.Follows };
+    follow.CheckedChanged += delegate {
+      Steer.Follows = follow.Checked;
+      Registry.SetValue(Key, "FollowsMouse", follow.Checked ? "1" : "0");
+    };
+    items.Insert(1, follow);
+    items.Insert(2, new ToolStripSeparator());
     return window;
   }
   public static void Say(object who, string line) { quote.Invoke(who, new object[] { line }); }

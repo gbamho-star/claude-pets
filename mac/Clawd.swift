@@ -84,6 +84,9 @@ final class Brain {
   var y: Double
   private(set) var mode = Mode.fall
   private(set) var isChasing = false
+  // "Follow my mouse" in the menu. His eyes stay on it either way.
+  var follows = true
+  private var isCalled = false
   private(set) var squish = 0.0
   private(set) var line = ""
   var talks = true
@@ -242,9 +245,11 @@ final class Brain {
     guard mode != .held && mode != .fight && errand == nil else { return }
     nextLeap = 0
     startChase(clock)
+    isCalled = true
   }
   private func startChase(_ now: Double) {
     isChasing = true
+    isCalled = false
     chaseEnds = now + Brain.chaseFor
     nextLeap = 0
     nextChase = chaseEnds + 45 + Double.random(in: 0...75)
@@ -362,6 +367,13 @@ final class Brain {
     guard mouse.isKnown else { return }
     if nextChase < 0 { nextChase = clock + Double.random(in: 20...60) }
     let canMove = on != nil && (mode == .idle || mode == .walk || mode == .sit)
+    // Switched off, he comes only when called with "Come here".
+    if !follows && !(isChasing && isCalled) {
+      if isChasing && canMove { rest(0.8, 3.5) }
+      isChasing = false
+      nextChase = clock  // Turned on again, he comes at once.
+      return
+    }
     if !isChasing {
       if !canMove || clock < nextChase || clock - mouse.movedAt > 5 { return }
       startChase(clock)
@@ -790,6 +802,26 @@ let clay = NSColor(srgbRed: 217 / 255, green: 119 / 255, blue: 87 / 255, alpha: 
     ok(isTimed, "each chase lasts 15 seconds")
     ok(isInside, "he stays on the screen")
     ok(wrong == 0, "his eyes stay on the mouse")
+    let still = Brain(x: 700, y: 800)
+    var offChases = 0
+    var back = -1.0
+    var hasCome = false
+    for i in 0..<(60 * 420) {
+      let now = Double(i) / 60
+      mouse.at(Double(60 + (i / 300 * 577) % 1320 + (i / 10) % 2), Double(90 + (i / 300 * 331) % 700), now: 1800 + now)
+      if i == 0 { still.follows = false }
+      if i == 60 * 300 { still.come(to: mouse) }
+      if i == 60 * 400 { still.follows = true }
+      still.step(ledges, mouse, 1.0 / 60)
+      if still.isChasing {
+        if now < 300 || (now > 316 && now < 400) { offChases += 1 }
+        if now >= 300 && now < 315 { hasCome = true }
+        if now >= 400 && back < 0 { back = now - 400 }
+      }
+    }
+    ok(offChases == 0, "with following switched off he does not chase")
+    ok(hasCome, "he still comes when called")
+    ok(back >= 0 && back < 20, "switched on, he comes again")
     let lone = Brain(x: 450, y: 420)
     for _ in 0..<20 { lone.step(ledges, Mouse(), 1.0 / 60) }
     let high = lone.y
