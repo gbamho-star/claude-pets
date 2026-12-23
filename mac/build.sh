@@ -20,7 +20,7 @@ mkdir -p "$app/Contents/MacOS"
 echo "Building..."
 # One app for both Apple and Intel Macs.
 for chip in arm64 x86_64; do
-  xcrun swiftc -O -swift-version 5 -parse-as-library -target "$chip-apple-macos11.0" -o "$out/$chip" Clawd.swift
+  xcrun swiftc -O -swift-version 5 -parse-as-library -target "$chip-apple-macos11.0" -o "$out/$chip" *.swift
 done
 xcrun lipo -create "$out/arm64" "$out/x86_64" -output "$app/Contents/MacOS/Clawd"
 cat > "$app/Contents/Info.plist" <<'PLIST'

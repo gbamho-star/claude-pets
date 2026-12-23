@@ -31,7 +31,7 @@ Then open `desktop-mouse\out\PixelPet.exe`. Only one pet app runs at a time: rig
 
 ## Mac pet (`mac`)
 
-A separate, smaller version written for the Mac. He walks on your windows and above the Dock, keeps his eyes on the mouse, chases it for 15 seconds now and then, can be picked up and thrown, and has **Give me a task...** in his right-click menu. The 1v1s, friends, building and grappling are only in the Windows pet.
+A separate version written for the Mac. He walks on your windows and above the Dock, keeps his eyes on the mouse, chases it for 15 seconds now and then, can be picked up and thrown, and has **Give me a task...** in his right-click menu. Spawn up to seven friends, name and color them, and start a **1v1**: they shoot, build walls and climb crates until one is out. Grappling and freebuilding are only in the Windows pet.
 
 To build it yourself, in Terminal on macOS 11 or later:
 

@@ -1,54 +1,60 @@
-# Installs the newest Mac download on one of GitHub's Macs, uses it, and puts
-# pictures of it on the mac-screenshots branch.
+# Uses the newest Mac download on one of GitHub's Macs, and puts pictures of it
+# on the mac-screenshots branch. Runs after the downloads are built.
 name: Take Mac screenshots
 on:
   workflow_dispatch:
-  push:
+  workflow_run:
+    workflows: [Build the downloads]
+    types: [completed]
     branches: [main]
-    paths: ['.github/workflows/mac-screenshots.yml', '.github/mac-check.swift']
 permissions:
   contents: write
 concurrency: mac-screenshots
 jobs:
   look:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: macos-latest
-    timeout-minutes: 12
+    timeout-minutes: 10
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
       - name: Install Clawd from the download page
+        timeout-minutes: 3
         run: |
+          mkdir shots
           swiftc -O -o "$RUNNER_TEMP/use" .github/mac-check.swift
           gh release download --pattern Clawd-Mac.dmg --dir "$RUNNER_TEMP"
           hdiutil attach "$RUNNER_TEMP/Clawd-Mac.dmg" -mountpoint "$RUNNER_TEMP/disk"
-          ls -la "$RUNNER_TEMP/disk"
           cp -R "$RUNNER_TEMP/disk/Clawd.app" /Applications/
           codesign --verify --verbose /Applications/Clawd.app
       - name: Use him
-        run: |
-          mkdir shots
-          use="$RUNNER_TEMP/use"
-          shot() { screencapture -x "shots/$1.png"; echo "$1: $("$use" where)"; }
-          exec > >(tee shots/log.txt) 2>&1
-          sw_vers
-          echo "Hello from the Mac check" > "$RUNNER_TEMP/note.txt"
-          open -e "$RUNNER_TEMP/note.txt"
-          sleep 5
-          "$use" move 60 60
-          open /Applications/Clawd.app
-          sleep 4;  shot 1-started
-          "$use" move 1000 80; sleep 1; shot 2-mouse-top-right
-          "$use" move 20 700;  sleep 1; shot 3-mouse-bottom-left
-          for i in 1 2 3 4; do sleep 4; shot "4-wandering-$i"; done
-          "$use" pickup; sleep 1; shot 5-picked-up
-          "$use" drop; sleep 0.3; shot 6-dropped; sleep 2
-          "$use" menu; sleep 1; shot 7-menu
-          "$use" first; sleep 2; shot 8-task-window
-          "$use" type "make a shopping list"; sleep 2; shot 9-task-sent
-          ps -Ao pid,%cpu,rss,comm | grep '[C]lawd.app' || echo "Clawd is NOT running any more"
-          ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i clawd || echo "no crash reports"
+        timeout-minutes: 5
         shell: bash --noprofile --norc {0}
+        run: |
+          use="$RUNNER_TEMP/use"
+          log() { echo "$*" | tee -a shots/log.txt; }
+          shot() { perl -e 'alarm 10; exec @ARGV' screencapture -x -t jpg "shots/$1.jpg"; log "$1: $("$use" where | tr '\n' ' ')"; }
+          log "$(gh release view --json tagName --jq .tagName) on macOS $(sw_vers -productVersion)"
+          echo "Hello from the Mac check" > "$RUNNER_TEMP/note.txt"
+          open -e "$RUNNER_TEMP/note.txt"; sleep 4
+          "$use" move 60 60
+          open /Applications/Clawd.app; sleep 4
+          shot 01-started
+          "$use" move 1000 80; sleep 1; shot 02-mouse-top-right
+          "$use" pickup; sleep 1; shot 03-picked-up
+          "$use" drop; sleep 2
+          "$use" menu; sleep 1; shot 04-menu
+          "$use" pick Spawn; sleep 2; shot 05-friend
+          "$use" menu; sleep 1; shot 06-menu-with-friend
+          "$use" pick 1v1; sleep 6; shot 07-fight-from-menu
+          "$use" menu; sleep 1; "$use" pick Give; sleep 2
+          "$use" type "make a shopping list"; sleep 2; shot 08-task
+          pkill -x Clawd; sleep 1
+          open /Applications/Clawd.app --args --demo; sleep 5
+          for i in $(seq -w 1 16); do sleep 1.2; shot "1$i-fight"; done
+          log "$(ps -Ao pid,%cpu,rss,comm | grep '[C]lawd.app' || echo 'Clawd is NOT running any more')"
+          log "$(ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i clawd || echo 'no crash reports')"
       - name: Save the pictures
         if: always()
         run: |

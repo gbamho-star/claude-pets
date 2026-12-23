@@ -75,7 +75,7 @@ struct Mouse {
 }
 
 final class Brain {
-  enum Mode { case idle, walk, sit, fall, hop, held }
+  enum Mode { case idle, walk, sit, fall, hop, held, fight }
   static let size = 4.0  // points to one of his pixels
   static let width = 12 * size
   static let chaseFor = 15.0
@@ -87,6 +87,14 @@ final class Brain {
   private(set) var squish = 0.0
   private(set) var line = ""
   var talks = true
+  var name = "Clawd"
+  // How far beside the mouse he aims for, so that friends do not stand in each other.
+  var aside = 0.0
+  // Fades to nothing when he is out of a fight.
+  private(set) var alpha = 1.0
+  private var fightPose = Pose()
+  private var errand: (owner: Int, x: Double)?
+  var spot: Ledge? { return on }
 
   private var on: Ledge?
   private var fallSpeed = 0.0
@@ -117,7 +125,43 @@ final class Brain {
     lineEnds = clock + seconds
   }
 
+  // A 1v1: first he goes to his place, then the fight moves him.
+  func send(to owner: Int, x: Double) {
+    errand = (owner: owner, x: x)
+    isChasing = false
+  }
+  var hasArrived: Bool {
+    guard let e = errand, let l = on else { return false }
+    return l.owner == e.owner && abs(x - e.x) < 3 && (mode == .idle || mode == .sit)
+  }
+  func startFight() {
+    errand = nil
+    on = nil
+    mode = .fight
+  }
+  func fight(x newX: Double, y newY: Double, pose: Pose, alpha newAlpha: Double) {
+    guard mode == .fight else { return }
+    x = newX
+    y = newY
+    fightPose = pose
+    alpha = newAlpha
+  }
+  func endFight() {
+    errand = nil
+    alpha = 1
+    if mode == .fight { drop(x: x, y: y) }
+  }
+  func drop(x newX: Double, y newY: Double) {
+    x = newX
+    y = newY
+    on = nil
+    fallSpeed = 0
+    sideSpeed = 0
+    mode = .fall
+  }
+
   func pose(_ mouse: Mouse) -> Pose {
+    if mode == .fight { return fightPose }
     var p = Pose()
     switch mode {
     case .walk:
@@ -125,7 +169,7 @@ final class Brain {
       p.feet = Int(clock * pace) % 2 == 0 ? .stepA : .stepB
     case .sit: p.feet = .sit
     case .fall, .hop, .held: p.feet = .air
-    case .idle: p.feet = .stand
+    case .idle, .fight: p.feet = .stand
     }
     if mode == .held { p.eyes = .wide } else if clock.truncatingRemainder(dividingBy: 4.3) < 0.15 { p.eyes = .shut }
     if mouse.isKnown {
@@ -178,6 +222,8 @@ final class Brain {
   }
 
   func hold() {
+    errand = nil
+    alpha = 1
     mode = .held
     on = nil
     isChasing = false
@@ -193,7 +239,7 @@ final class Brain {
   }
   func poke() { squishSpeed += 6 }
   func come(to mouse: Mouse) {
-    guard mode != .held else { return }
+    guard mode != .held && mode != .fight && errand == nil else { return }
     nextLeap = 0
     startChase(clock)
   }
@@ -211,7 +257,7 @@ final class Brain {
     squishSpeed += (-squish * 260 - squishSpeed * 26) * dt
     squish = min(max(squish + squishSpeed * dt, -0.08), 0.25)
 
-    if mode == .held { return }
+    if mode == .held || mode == .fight { return }
 
     // The window under him may have moved or closed.
     if let was = on {
@@ -227,10 +273,10 @@ final class Brain {
       }
     }
 
-    updateChase(ledges, mouse)
+    if errand == nil { updateChase(ledges, mouse) } else { runErrand(ledges) }
 
     switch mode {
-    case .held: break
+    case .held, .fight: break
     case .fall:
       fallSpeed += 1800 * dt
       x += sideSpeed * dt
@@ -269,12 +315,23 @@ final class Brain {
       }
       if let l = on { x = Brain.clamp(l, x) }
     case .idle, .sit:
-      if clock >= modeEnds && !isChasing { decide(ledges) }
+      if clock >= modeEnds && !isChasing && errand == nil { decide(ledges) }
     }
 
     if talks && line.isEmpty && clock > nextLine && (mode == .idle || mode == .sit) {
       nextLine = clock + Double.random(in: 120...300)
       say(["hi!", "nice cursor.", "right-click me for tasks.", "comfy up here.", "need a hand?"].randomElement()!)
+    }
+  }
+
+  private func runErrand(_ ledges: [Ledge]) {
+    guard let e = errand, let here = on, mode == .idle || mode == .walk || mode == .sit else { return }
+    if here.owner != e.owner || !here.contains(e.x) || abs(e.x - x) > 250 {
+      if let there = ledges.first(where: { $0.owner == e.owner && $0.contains(e.x) }) { hop(to: there, at: e.x) }
+    } else if abs(e.x - x) >= 3 {
+      walk(to: e.x, isRunning: true)
+    } else if mode == .walk {
+      rest(1, 1)
     }
   }
 
@@ -325,11 +382,11 @@ final class Brain {
       if let best = ledges.filter({ $0.owner != here.owner || abs($0.x0 - here.x0) > 1 }).min(by: { far($0) < far($1) }),
         far(best) < far(here) - 30 * Brain.size
       {
-        hop(to: best, at: Brain.clamp(best, mouse.x))
+        hop(to: best, at: Brain.clamp(best, mouse.x + aside))
         return
       }
     }
-    let to = Brain.clamp(here, mouse.x)
+    let to = Brain.clamp(here, mouse.x + aside)
     if abs(to - x) > (mode == .walk ? 1.0 : 8.0) * Brain.size {
       walk(to: to, isRunning: true)
     } else if mode != .idle {
@@ -695,207 +752,6 @@ let clay = NSColor(srgbRed: 217 / 255, green: 119 / 255, blue: 87 / 255, alpha: 
   }
 }
 
-// MARK: - Drawing him
-
-@MainActor final class PetView: NSView {
-  static let area = NSSize(width: 260, height: 150)
-  weak var pet: Pet?
-  var pose = Pose()
-  var squish = 0.0
-  var line = ""
-
-  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { return true }
-  override func mouseDown(with event: NSEvent) { pet?.down() }
-  override func mouseDragged(with event: NSEvent) { pet?.moved() }
-  override func mouseUp(with event: NSEvent) { pet?.up() }
-  override func rightMouseDown(with event: NSEvent) { pet?.showMenu(event, self) }
-
-  override func draw(_ dirtyRect: NSRect) {
-    let rows = picture(pose)
-    let w = Brain.size * (1 + squish * 0.6)
-    let h = Brain.size * (1 - squish)
-    let left = Double(bounds.midX) - 6 * w
-    NSGraphicsContext.current?.shouldAntialias = false
-    for (r, row) in rows.enumerated() {
-      let bottom = (Double(rows.count - 1 - r) * h).rounded()
-      let top = (Double(rows.count - r) * h).rounded()
-      for (c, ch) in row.enumerated() where ch != "." {
-        let x0 = (left + Double(c) * w).rounded()
-        let x1 = (left + Double(c + 1) * w).rounded()
-        (ch == "k" ? ink : clay).setFill()
-        NSRect(x: x0, y: bottom, width: x1 - x0, height: top - bottom).fill()
-      }
-    }
-    NSGraphicsContext.current?.shouldAntialias = true
-    if line.isEmpty { return }
-    let text = NSAttributedString(string: line, attributes: [.font: NSFont.systemFont(ofSize: 12), .foregroundColor: ink])
-    let size = text.boundingRect(with: NSSize(width: 220, height: 70), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil).size
-    let box = NSRect(x: bounds.midX - size.width / 2 - 9, y: CGFloat(9 * Brain.size) + 8, width: size.width + 18, height: size.height + 12)
-    let shape = NSBezierPath(roundedRect: box, xRadius: 7, yRadius: 7)
-    NSColor.white.setFill()
-    shape.fill()
-    ink.setStroke()
-    shape.stroke()
-    text.draw(with: box.insetBy(dx: 9, dy: 6), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
-  }
-}
-
-@MainActor final class Pet: NSObject, NSApplicationDelegate {
-  private var panel: NSPanel!
-  private var view: PetView!
-  private var brain: Brain!
-  private var tasks: TaskWindow!
-  private var statusItem: NSStatusItem!
-  private let menu = NSMenu()
-  private var hideItem: NSMenuItem!
-  private var talkItem: NSMenuItem!
-  private var timer: Timer?
-  private var ledges: [Ledge] = []
-  private var mouse = Mouse()
-  private var last = ProcessInfo.processInfo.systemUptime
-  private var looked = -1.0
-  private var isDown = false
-  private var isDragging = false
-  private var downAt = NSPoint.zero
-  private var grab = NSPoint.zero
-  private var trail: [(at: Double, p: NSPoint)] = []
-
-  func applicationDidFinishLaunching(_ note: Notification) {
-    let start = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 800, height: 600)
-    brain = Brain(x: Double(start.midX), y: Double(start.midY))
-    tasks = TaskWindow(say: { [weak self] line in self?.brain.say(line) })
-
-    view = PetView(frame: NSRect(origin: .zero, size: PetView.area))
-    view.pet = self
-    panel = NSPanel(contentRect: NSRect(origin: .zero, size: PetView.area), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-    panel.isOpaque = false
-    panel.backgroundColor = .clear
-    panel.hasShadow = false
-    panel.level = .floating
-    panel.hidesOnDeactivate = false
-    panel.collectionBehavior = [.canJoinAllSpaces, .ignoresCycle]
-    panel.contentView = view
-
-    addItem("Give me a task...", #selector(giveTask))
-    menu.addItem(.separator())
-    addItem("Come here", #selector(comeHere))
-    talkItem = addItem("Talk", #selector(toggleTalk))
-    talkItem.state = .on
-    hideItem = addItem("Hide", #selector(toggleHide))
-    menu.addItem(.separator())
-    addItem("Quit", #selector(quit))
-    // Also in the menu bar, so he can be found while hidden.
-    statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
-    statusItem.button?.title = "Clawd"
-    statusItem.menu = menu
-    addEditMenu()
-
-    tick()
-    panel.orderFrontRegardless()
-    let t = Timer(timeInterval: 1.0 / 60, target: self, selector: #selector(tick), userInfo: nil, repeats: true)
-    RunLoop.main.add(t, forMode: .common)
-    timer = t
-  }
-  func applicationWillTerminate(_ note: Notification) { tasks.quit() }
-
-  @discardableResult private func addItem(_ title: String, _ action: Selector) -> NSMenuItem {
-    let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
-    item.target = self
-    menu.addItem(item)
-    return item
-  }
-  // Copy and paste in the task window work through a main menu.
-  private func addEditMenu() {
-    let edit = NSMenu(title: "Edit")
-    edit.addItem(NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
-    edit.addItem(NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
-    edit.addItem(NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
-    edit.addItem(NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
-    let holder = NSMenuItem()
-    holder.submenu = edit
-    let main = NSMenu()
-    main.addItem(NSMenuItem())
-    main.addItem(holder)
-    NSApp.mainMenu = main
-  }
-
-  @objc private func giveTask() { tasks.open() }
-  @objc private func comeHere() { brain.come(to: mouse) }
-  @objc private func toggleTalk() {
-    brain.talks.toggle()
-    talkItem.state = brain.talks ? .on : .off
-  }
-  @objc private func toggleHide() {
-    if panel.isVisible { panel.orderOut(nil) } else { panel.orderFrontRegardless() }
-    hideItem.state = panel.isVisible ? .off : .on
-  }
-  @objc private func quit() { NSApp.terminate(nil) }
-
-  func showMenu(_ event: NSEvent, _ from: NSView) { NSMenu.popUpContextMenu(menu, with: event, for: from) }
-  func down() {
-    isDown = true
-    isDragging = false
-    downAt = NSEvent.mouseLocation
-    grab = NSPoint(x: brain.x - Double(downAt.x), y: brain.y - Double(downAt.y))
-    trail = []
-  }
-  func moved() {
-    guard isDown else { return }
-    let p = NSEvent.mouseLocation
-    if !isDragging {
-      if hypot(p.x - downAt.x, p.y - downAt.y) < 4 { return }
-      isDragging = true
-      brain.hold()
-    }
-    brain.drag(x: Double(p.x + grab.x), y: Double(p.y + grab.y))
-    let now = ProcessInfo.processInfo.systemUptime
-    trail.append((at: now, p: p))
-    trail.removeAll { now - $0.at > 0.1 }
-  }
-  func up() {
-    guard isDown else { return }
-    isDown = false
-    if !isDragging {
-      brain.poke()
-      return
-    }
-    isDragging = false
-    var side = 0.0
-    var rise = 0.0
-    let now = ProcessInfo.processInfo.systemUptime
-    trail.removeAll { now - $0.at > 0.1 }
-    if let a = trail.first, let b = trail.last, b.at - a.at > 0.01 {
-      side = Double(b.p.x - a.p.x) / (b.at - a.at)
-      rise = Double(b.p.y - a.p.y) / (b.at - a.at)
-    }
-    brain.letGo(sideSpeed: side, upSpeed: rise)
-  }
-
-  @objc private func tick() {
-    let now = ProcessInfo.processInfo.systemUptime
-    let dt = min(max(now - last, 0), 0.05)
-    last = now
-    if !panel.isVisible && looked >= 0 { return }
-    if now - looked > 0.1 {
-      looked = now
-      ledges = World.look()
-    }
-    let p = NSEvent.mouseLocation
-    mouse.at(Double(p.x), Double(p.y), now: now)
-    brain.step(ledges, mouse, dt)
-    let pose = brain.pose(mouse)
-    let squish = (brain.squish * 50).rounded() / 50
-    if pose != view.pose || squish != view.squish || brain.line != view.line {
-      view.pose = pose
-      view.squish = squish
-      view.line = brain.line
-      view.needsDisplay = true
-    }
-    let origin = NSPoint(x: (brain.x - Double(PetView.area.width) / 2).rounded(), y: brain.y.rounded())
-    if origin != panel.frame.origin { panel.setFrameOrigin(origin) }
-  }
-}
-
 // MARK: - Start
 
 @MainActor enum SelfTest {
@@ -958,7 +814,52 @@ let clay = NSColor(srgbRed: 217 / 255, green: 119 / 255, blue: 87 / 255, alpha: 
     ok(step == "Make it" && report.read(Data("not json".utf8)) == nil, "a task's steps are read")
     _ = report.read(Data(#"{"type":"result","is_error":false,"result":"hi","permission_denials":[{}],"session_id":"1f0326ae-54bf-480a-85f2-4b02e2230966"}"#.utf8))
     ok(report.answer == "hi" && !report.isError && report.blocked == 1 && report.session == "1f0326ae-54bf-480a-85f2-4b02e2230966", "a task's answer is read")
+    fights(ledges)
     return failed == 0 ? 0 : 1
+  }
+}
+
+extension SelfTest {
+  static func fights(_ ledges: [Ledge]) {
+    var wins = [0, 0]
+    var longest = 0.0
+    var bad = 0
+    var acts = Set<String>()
+    for i in 0..<200 {
+      let ledge = ledges[i % 3]
+      let one = Brain(x: Double.random(in: 40...1400), y: 700)
+      let two = Brain(x: Double.random(in: 40...1400), y: 700)
+      for _ in 0..<150 {
+        one.step(ledges, Mouse(), 1.0 / 60)
+        two.step(ledges, Mouse(), 1.0 / 60)
+      }
+      guard let duel = Duel(one, two, on: ledge) else { bad += 1; continue }
+      var time = 0.0
+      while duel.phase != .over && time < 120 {
+        time += 1.0 / 60
+        one.step(ledges, Mouse(), 1.0 / 60)
+        two.step(ledges, Mouse(), 1.0 / 60)
+        duel.step(ledges, 1.0 / 60)
+        for f in duel.fighters {
+          acts.insert("\(f.act)")
+          if duel.phase == .fight && (f.x < ledge.x0 || f.x > ledge.x1 || f.brain.y < ledge.y - 1 || abs(f.x - f.foe.x) < 50) { bad += 1 }
+        }
+      }
+      longest = max(longest, time)
+      if let w = duel.winner { wins[w === duel.a ? 0 : 1] += 1 } else { bad += 1 }
+      if one.mode == .fight || two.mode == .fight || one.alpha != 1 || two.alpha != 1 { bad += 1 }
+    }
+    ok(bad == 0, "200 fights each end with a winner, on their ledge (\(bad) problems)")
+    ok(wins[0] > 50 && wins[1] > 50, "either side can win (\(wins[0]) to \(wins[1]))")
+    ok(longest < 75, "no fight drags on (longest \(Int(longest)) seconds)")
+    ok(acts.count == 10, "they use every move (\(acts.count) of 10)")
+    let one = Brain(x: 300, y: 401)
+    let two = Brain(x: 500, y: 401)
+    for _ in 0..<10 { one.step(ledges, Mouse(), 1.0 / 60); two.step(ledges, Mouse(), 1.0 / 60) }
+    let duel = Duel(one, two, on: ledges[1])
+    for _ in 0..<240 { one.step(ledges, Mouse(), 1.0 / 60); two.step(ledges, Mouse(), 1.0 / 60); duel?.step(ledges, 1.0 / 60) }
+    duel?.step([ledges[0]], 1.0 / 60)
+    ok(duel?.phase == .over && one.mode == .fall && two.mode == .fall, "closing their window stops the fight")
   }
 }
 
