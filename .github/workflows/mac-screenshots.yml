@@ -3,6 +3,9 @@
 name: Take Mac screenshots
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/mac-check.swift, .github/workflows/mac-screenshots.yml]
   workflow_run:
     workflows: [Build the downloads]
     types: [completed]
@@ -12,7 +15,7 @@ permissions:
 concurrency: mac-screenshots
 jobs:
   look:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: macos-15-intel
     timeout-minutes: 10
     env:
