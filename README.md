@@ -1,6 +1,6 @@
 # Claude pets
 
-Clawd as a tiny pixel-art pet: one lives on the Windows desktop, one in the Claude app's Code tab.
+Clawd as a tiny pixel-art pet: one lives on the desktop (Windows or Mac), one in the Claude app's Code tab.
 
 Fan art for personal use. Not made or endorsed by Anthropic.
 
@@ -19,6 +19,18 @@ powershell -ExecutionPolicy Bypass -File desktop-mouse\build.ps1 -Test
 ```
 
 Then open `desktop-mouse\out\PixelPet.exe`. Only one pet app runs at a time: right-click him and choose Quit first.
+
+## Mac pet (`mac`)
+
+A separate, smaller version written for the Mac. He walks on your windows and above the Dock, keeps his eyes on the mouse, chases it for 15 seconds now and then, can be picked up and thrown, and has **Give me a task...** in his right-click menu. The 1v1s, friends, building and grappling are only in the Windows pet.
+
+It has not been run on a Mac yet. In Terminal, on macOS 11 or later:
+
+```bash
+bash "<path to this folder>/mac/build.sh"
+```
+
+It builds him, tests him, and puts `Clawd.app` in the Applications folder inside your home folder. It needs Apple's free command line tools and tells you if they are missing. Tasks also need Claude Code installed and signed in, and new files go in the `Clawd` folder in your home folder. To check the build on one of GitHub's Macs, open the Actions tab, choose **Check the Mac pet** and press **Run workflow**.
 
 ## Claude Code plugin (`pixel-pet`)
 
